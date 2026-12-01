@@ -173,6 +173,22 @@ clasp create-deployment -i AKfycbzrwW11Tc83_DS5jnBq8nWQlakx3-XuobeWwMs-6YkMS3frx
 5. **수업 자료 도구를 쓸 때만** : `cd tools/lesson` → `npm install`
 6. 확인 : `node test/server.js` 실행 후 http://localhost:8080 이 열리면 준비 끝
 
+## 12. 1~4반용 Firebase 사이트 (2026-12-01)
+
+- 5반 평가(구글 시트 서버)에서 로그인 지연, 실패와 해석 내용이 사라지는 문제가 생김. 원인은 Apps Script가 쓰기 요청을 한 줄로 처리 + 시간 초과로 다시 보낸 예전 저장이 새 저장을 덮어씀
+- **5반은 기존 사이트와 시트 그대로** (백업 : 드라이브 "2단원 데이터 수행평가 백업 (2026-12-01, 5반 평가 후)"). **1~4반은 새 링크**
+  - 학생 : https://geunzero1217.github.io/datatest/exam/ , 관리 : `exam/admin.html`
+- Firebase 프로젝트 `datatest-exam-1217` (개인 계정, Blaze 연결, 예산 알림 1,000원), Firestore 서울(asia-northeast3)
+- 서버 : `firebase/functions/index.js` (Cloud Functions v2 `api`). 서버 로직은 `js/core.js`를 그대로 씀
+  - 주소 `https://asia-northeast3-datatest-exam-1217.cloudfunctions.net/api` (`exam/config.js`)
+  - 문서 : `students/{학번}`, `answers/{학번}_{번호}`(그림 제외), `images/{학번}_{번호}`, `logs`, `config/settings`(adminPassword, locked), `secret/pepper`(**지우면 모든 학생 로그인 불가**)
+  - 보안 규칙은 모두 막음 (읽기, 쓰기는 서버 함수만)
+- **관리자 비밀번호** : Firebase 콘솔 > Firestore > `config/settings` 문서에 문자열 칸 `adminPassword` 추가
+- 고칠 때 : `js/core.js` 또는 HTML을 고쳤으면 `node tools/build-exam.js` → `cd firebase` → `firebase deploy --only functions` (사이트는 git push)
+- 시험 : `node tools/loadtest.js <서버주소> 25 4` (학번 98001부터 만듦, 끝나면 관리 화면에서 삭제). 2026-12-01 결과 25명, 100명 모두 실패 0건, 저장 내용 손실 0건
+- 같이 고친 것 (본, 연습, exam 공통 `js/`) : 저장 번호로 예전 저장 무시, 브라우저 사본 저장과 되살리기, 처음 로그인 한 번만 쓰기, 이탈 기록 10초씩 모아 보내기, 서버 바쁨 자동 재시도
+- 본 서버, 연습 서버(Apps Script)에는 새 서버 코드를 **아직 배포 안 함** (`apps-script/` 코드는 고쳐 둠)
+
 ## 11. AI 사용 윤리 헌장 만들기 : 별도 저장소로 분리 (2026-11-23)
 
 - 수행평가와 겹치지 않게 저장소 `geunzero1217/ai-charter`, 로컬 폴더 바탕 화면의 `AI 윤리 헌장` 폴더로 옮김. 그 폴더의 `CLAUDE.md` 참고
