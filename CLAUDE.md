@@ -184,6 +184,7 @@ clasp create-deployment -i AKfycbzrwW11Tc83_DS5jnBq8nWQlakx3-XuobeWwMs-6YkMS3frx
   - 문서 : `students/{학번}`, `answers/{학번}_{번호}`(그림 제외), `images/{학번}_{번호}`, `logs`, `config/settings`(adminPassword, locked), `secret/pepper`(**지우면 모든 학생 로그인 불가**)
   - 보안 규칙은 모두 막음 (읽기, 쓰기는 서버 함수만)
 - **관리자 비밀번호** : Firebase 콘솔 > Firestore > `config/settings` 문서에 문자열 칸 `adminPassword` 추가
+- **관리자 구글 로그인** : `exam/admin.html`의 "구글 계정으로 로그인". 허용 메일은 `config/settings`의 `adminEmails` (쉼표로 구분, 저장소에는 메일 주소를 넣지 않음). 서버가 구글 토큰을 확인함 (`firebase/functions/index.js`의 `googleAdmin`). Firebase 콘솔 Authentication에서 Google 제공업체가 켜져 있어야 함
 - 고칠 때 : `js/core.js` 또는 HTML을 고쳤으면 `node tools/build-exam.js` → `cd firebase` → `firebase deploy --only functions` (사이트는 git push)
 - 시험 : `node tools/loadtest.js <서버주소> 25 4` (학번 98001부터 만듦, 끝나면 관리 화면에서 삭제). 2026-12-01 결과 25명, 100명 모두 실패 0건, 저장 내용 손실 0건
 - 같이 고친 것 (본, 연습, exam 공통 `js/`) : 저장 번호로 예전 저장 무시, 브라우저 사본 저장과 되살리기, 처음 로그인 한 번만 쓰기, 이탈 기록 10초씩 모아 보내기, 서버 바쁨 자동 재시도
