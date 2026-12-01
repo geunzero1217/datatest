@@ -23,10 +23,48 @@ function confirmBox(title, text, yes = '확인', html = '', noCancel = false) {
   });
 }
 async function call(action, data = {}) {
-  const r = await API.call(action, Object.assign({ adminPw: A.pw }, data));
-  if (!r.ok && /관리자 인증/.test(r.error || '')) { sessionStorage.removeItem(CONFIG.KEY + '-admin'); location.reload(); }
+  const r = await API.call(action, Object.assign(await adminAuth(), data));
+  if (!r.ok && /관리자 인증|구글 로그인 만료|허용되지 않은/.test(r.error || '')) {
+    sessionStorage.removeItem(CONFIG.KEY + '-admin');
+    if (fbAuth) await fbAuth.signOut().catch(() => {});
+    location.reload();
+  }
   return r;
 }
+
+/* ---------- 구글 로그인 (Firebase 서버 사이트만, CONFIG.FIREBASE가 있을 때) ---------- */
+let fbAuth = null;
+const loadScript = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+async function initGoogle() {
+  if (!CONFIG.FIREBASE || API.isLocal) return null;
+  const v = '10.12.5';
+  await loadScript(`https://www.gstatic.com/firebasejs/${v}/firebase-app-compat.js`);
+  await loadScript(`https://www.gstatic.com/firebasejs/${v}/firebase-auth-compat.js`);
+  firebase.initializeApp(CONFIG.FIREBASE);
+  fbAuth = firebase.auth();
+  $('a-google').hidden = false;
+  $('a-login-sub').textContent = '구글 계정 또는 관리자 비밀번호';
+  return new Promise(res => { const off = fbAuth.onAuthStateChanged(u => { off(); res(u); }); });
+}
+// 구글로 들어왔으면 요청마다 구글 토큰(1시간마다 자동 갱신), 아니면 비밀번호
+async function adminAuth() {
+  if (A.google && fbAuth && fbAuth.currentUser) return { idToken: await fbAuth.currentUser.getIdToken() };
+  return { adminPw: A.pw };
+}
+async function googleEnter() {
+  A.google = true;
+  const r = await API.call('adminLogin', await adminAuth());
+  if (r.ok) return start();
+  A.google = false;
+  await fbAuth.signOut().catch(() => {});
+  $('a-login-error').textContent = r.error;
+}
+$('a-google').onclick = async () => {
+  $('a-login-error').textContent = '';
+  try { await fbAuth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); }
+  catch (e) { if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') $('a-login-error').textContent = '구글 로그인 실패 : ' + (e.code || e.message); return; }
+  googleEnter();
+};
 
 /* ---------- 계산 ---------- */
 const classOf = id => `${id[0]}학년 ${Number(id.slice(1, 3))}반`;
@@ -291,5 +329,8 @@ $('a-csv').onclick = () => {
   try { saved = sessionStorage.getItem(CONFIG.KEY + '-admin'); } catch (e) {}
   if (saved) { A.pw = saved; const r = await API.call('adminLogin', { adminPw: saved }); if (r.ok) return start(); }
   show('a-login');
+  // 이 브라우저에 구글 로그인이 남아 있으면 바로 들어감
+  const u = await initGoogle().catch(() => null);
+  if (u) googleEnter();
   if (API.isLocal) $('a-login-error').textContent = '테스트 모드 (서버 미연결), 비밀번호 1234';
 })();

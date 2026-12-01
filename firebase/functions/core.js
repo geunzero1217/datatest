@@ -2,7 +2,8 @@
 // 서버 로직 (Apps Script와 브라우저 테스트 저장소가 같이 사용)
 // store : getStudent, putStudent, listStudents, getAnswers, putAnswer, listAnswers, addLogs, getLogs, getSetting, setSetting, now, hash, deleteStudent
 // 비밀번호는 'h:' + 해시로 저장 (store.hash가 비밀 값(pepper)을 섞어 SHA-256 계산). 교사도 원래 비밀번호를 알 수 없음
-function makeServer(store, defaultAdminPw) {
+// opts.isAdmin(req) : 서버가 직접 확인한 관리자 (Firebase 서버의 구글 로그인). 요청 내용만으로는 켜지지 않음
+function makeServer(store, defaultAdminPw, opts) {
   const hashPw = (id, pw) => 'h:' + store.hash(String(id) + ':' + String(pw));
   function checkPw(s, pw) {
     if (!s || !s.pw) return false;
@@ -37,7 +38,9 @@ function makeServer(store, defaultAdminPw) {
     return checkPw(s, req.pw) ? s : null;
   }
   // 시트 칸에 앞뒤 공백이 들어가도 맞게 비교
-  function checkAdmin(req) { const p = String(adminPw() || '').trim(); return p !== '' && String(req.adminPw || '').trim() === p; }
+  function checkAdmin(req) {
+    if (opts && opts.isAdmin && opts.isAdmin(req) === true) return true;
+    const p = String(adminPw() || '').trim(); return p !== '' && String(req.adminPw || '').trim() === p; }
 
   const H = {
     login(req) {

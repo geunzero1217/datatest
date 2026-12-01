@@ -6,7 +6,7 @@
 //   answers/{학번}_{번호}      답안 (그림 제외)
 //   images/{학번}_{번호}       그래프 그림 { img }
 //   logs/{자동}                이탈 기록
-//   config/settings           { adminPassword, locked }
+//   config/settings           { adminPassword, locked, adminEmails(구글 로그인 허용 메일, 쉼표로 구분) }
 //   secret/pepper             비밀번호 해시용 비밀 값 (처음 한 번 자동 생성, 지우면 모든 학생 로그인 불가)
 //   batches/{키}               같은 기록 묶음 중복 방지
 const { onRequest } = require('firebase-functions/v2/https');
@@ -132,7 +132,22 @@ function apply(w, target) {
   else if (w.op === 'add') target.set(db.collection(w.path).doc(), w.data);
 }
 
+// 관리자 구글 로그인 : 구글이 확인한 메일이 config/settings의 adminEmails에 있으면 관리자
+async function googleAdmin(req) {
+  if (!req.idToken) return { ok: false };
+  let t;
+  try { t = await admin.auth().verifyIdToken(String(req.idToken)); } catch (e) { return { ok: false, error: '구글 로그인 만료, 다시 로그인 필요' }; }
+  const d = await db.doc('config/settings').get();
+  const allow = String((d.exists && d.data().adminEmails) || '').toLowerCase().split(/[,\s]+/).filter(Boolean);
+  const email = String(t.email || '').toLowerCase();
+  if (!t.email_verified || !allow.includes(email)) return { ok: false, error: `허용되지 않은 구글 계정 (${email})` };
+  return { ok: true, email };
+}
+
 async function handle(req) {
+  const g = await googleAdmin(req);
+  if (req.idToken && !g.ok && String(req.action || '').startsWith('admin')) return { ok: false, error: g.error || '관리자 인증 필요' };
+  const opts = { isAdmin: () => g.ok === true };
   const p = await pepper();
   const hashFn = s => crypto.createHash('sha256').update(p + ':' + s, 'utf8').digest('hex');
   const probe = makeServer(makeStore({ students: {}, answers: {}, images: {}, logs: [], settings: {}, seen: {}, logIds: {} }, [], hashFn), '');
@@ -142,7 +157,8 @@ async function handle(req) {
   if (!write || req.action === 'adminDeleteStudents') {
     const st = await preload(req, ref => ref.get());
     const writes = [];
-    const res = makeServer(makeStore(st, writes, hashFn), '').handle(req);
+    const res = makeServer(makeStore(st, writes, hashFn), '', opts).handle(req);
+    if (res.ok && req.action === 'adminLogin' && g.ok) res.email = g.email;
     for (let i = 0; i < writes.length; i += 400) {
       const batch = db.batch(); writes.slice(i, i + 400).forEach(w => apply(w, batch)); await batch.commit();
     }
@@ -152,7 +168,7 @@ async function handle(req) {
   return db.runTransaction(async tx => {
     const st = await preload(req, ref => tx.get(ref));
     const writes = [];
-    const res = makeServer(makeStore(st, writes, hashFn), '').handle(req);
+    const res = makeServer(makeStore(st, writes, hashFn), '', opts).handle(req);
     writes.forEach(w => apply(w, tx));
     return res;
   });
