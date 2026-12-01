@@ -58,6 +58,41 @@ function duplicateTypes() {
   return Object.keys(m).filter(t => m[t].length > 1);
 }
 
+/* ---------- 브라우저 사본 ---------- */
+// 서버가 느리거나 멈춰도 쓴 내용이 이 PC에 남게 함. 다시 열었을 때 서버 내용보다 새것이면 되살려 서버로 다시 보냄
+const ANSWER_KEYS = ['data', 'type', 'x', 'y', 'plotType', 'img'].concat(TEXT_KEYS);
+const draftKey = slot => `${CONFIG.KEY}-draft-${S.id}-${slot}`;
+function saveDraft() {
+  if (!S.work || !S.slot || !S.id) return;
+  const w = {}; ANSWER_KEYS.forEach(k => { w[k] = S.work[k] || ''; });
+  try { localStorage.setItem(draftKey(S.slot), JSON.stringify({ at: Date.now(), w })); } catch (e) {}
+}
+function loadDraft(slot) { try { return JSON.parse(localStorage.getItem(draftKey(slot))); } catch (e) { return null; } }
+function clearDrafts() { for (let n = 1; n <= MAX_SLOTS; n++) { try { localStorage.removeItem(draftKey(n)); } catch (e) {} } }
+// 로그인 직후 : 서버보다 새 사본이 있으면 답안에 반영하고 서버로 보냄
+async function restoreDrafts() {
+  if (S.submittedAt || S.locked) return;
+  const list = [];
+  for (let n = 1; n <= MAX_SLOTS; n++) {
+    const d = loadDraft(n), srv = S.answers[n] || {};
+    if (!d || !d.w || !d.w.data || !(d.at > Number(srv.rev || 0))) continue;
+    if (ANSWER_KEYS.every(k => String(d.w[k] || '') === String(srv[k] || ''))) continue;
+    S.answers[n] = Object.assign({}, srv, d.w);
+    list.push({ n, imgChanged: String(d.w.img || '') !== String(srv.img || '') });
+  }
+  if (!list.length) return;
+  toast('저장 안 된 내용 되살림, 서버로 다시 저장 중', 3000);
+  for (const it of list) {
+    const a = S.answers[it.n];
+    const answer = {}; ANSWER_KEYS.forEach(k => { if (k !== 'img') answer[k] = a[k] || ''; });
+    if (it.imgChanged) answer.img = a.img || '';
+    const rev = Math.max(Date.now(), Number(a.rev || 0) + 1);
+    const r = await API.call('save', { id: S.id, pw: S.pw, slot: it.n, answer, rev });
+    if (r.ok) { a.rev = rev; a.updatedAt = r.updatedAt; } else a._unsaved = true; // 작업 화면을 열면 다시 저장
+  }
+  if (S.screen === 's-home') renderHome();
+}
+
 /* ---------- 기록 전송 ---------- */
 function nowStr() {
   const d = new Date(), p = n => String(n).padStart(2, '0');
@@ -67,7 +102,8 @@ const SCREEN_NAMES = { 's-home': '내 수행평가', 's-data': '데이터 선택
 function logEvent(kind, detail = '') {
   const where = SCREEN_NAMES[S.screen] ? (S.screen === 's-work' ? `시각화 ${S.slot}` : SCREEN_NAMES[S.screen]) : '';
   S.logQueue.push({ time: nowStr(), kind, detail: [detail, where].filter(Boolean).join(' / ') });
-  flushLogs();
+  // 기록은 10초 동안 모아서 한 번에 보냄 (서버 요청 수 줄이기)
+  if (!S.logTimer) S.logTimer = setTimeout(() => { S.logTimer = null; flushLogs(); }, 10000);
 }
 async function flushLogs() {
   if (S.sending || !S.id) return;
@@ -136,6 +172,7 @@ function afterLogin(r, reloaded) {
   if (S.locked) return show('s-locked');
   show('s-rules');
   if (reloaded) logEvent('새로고침', '페이지 다시 열림');
+  restoreDrafts();
 }
 
 /* ---------- 규칙, 시작 ---------- */
@@ -221,6 +258,7 @@ $('submit-btn').onclick = async () => {
   const r = await API.call('submit', { id: S.id, pw: S.pw });
   if (!r.ok) { $('submit-btn').disabled = false; return handleError(r); }
   S.submittedAt = r.submittedAt;
+  clearDrafts();
   logEvent('제출', '');
   await flushLogs();
   showDone();
@@ -263,8 +301,9 @@ async function checkRequest() {
   applyState(r); renderRequest();
   toast(S.request.status === '거절' ? '수정 요청 거절됨' : '아직 확인 전');
 }
-function logout() {
+async function logout() {
   Guard.stop(); stopAutosave(); Codap.close();
+  if (S.logQueue.length) await Promise.race([flushLogs(), new Promise(r => setTimeout(r, 5000))]);
   try { sessionStorage.removeItem(CONFIG.KEY + '-session'); } catch (e) {}
   location.reload();
 }
@@ -310,9 +349,10 @@ async function openWork(slot, newData) {
   S.work = keep ? S.work : Object.assign({}, S.answers[slot]);
   S.changingData = false;
   S.dirty = false; S.imgChanged = false;
+  if (S.work._unsaved) { delete S.work._unsaved; delete S.answers[slot]._unsaved; S.dirty = true; S.imgChanged = true; }
   if (newData && newData !== S.work.data) {
     Object.assign(S.work, { data: newData, img: '', x: '', y: '', plotType: '' });
-    S.dirty = true; S.imgChanged = true;
+    S.dirty = true; S.imgChanged = true; saveDraft();
   }
   renderWork();
   show('s-work');
@@ -349,7 +389,7 @@ function renderWork() {
   TEXT_FIELDS.forEach(f => {
     const ta = $('ta-' + f.key);
     ta.value = w[f.key] || '';
-    ta.addEventListener('input', () => { w[f.key] = ta.value; S.dirty = true; updateChecks(); setSaveState('저장 안 됨'); });
+    ta.addEventListener('input', () => { w[f.key] = ta.value; S.dirty = true; saveDraft(); updateChecks(); setSaveState('저장 안 됨'); });
   });
   updateChecks();
   setSaveState(w.updatedAt ? `마지막 저장 ${String(w.updatedAt).slice(11, 16)}` : '');
@@ -358,7 +398,7 @@ function renderTypes() {
   const used = usedTypes(S.slot);
   $('w-types').innerHTML = GRAPH_TYPES.map(t => `<button class="chip ${S.work.type === t ? 'on' : ''} ${used[t] ? 'used' : ''}" data-t="${t}">${t}</button>`).join('');
   $('w-types').querySelectorAll('.chip').forEach(b => b.onclick = () => {
-    S.work.type = b.dataset.t; S.dirty = true; renderTypes(); updateChecks(); setSaveState('저장 안 됨');
+    S.work.type = b.dataset.t; S.dirty = true; saveDraft(); renderTypes(); updateChecks(); setSaveState('저장 안 됨');
   });
   const dupWith = S.work.type && used[S.work.type];
   $('w-dup').hidden = !dupWith;
@@ -401,7 +441,7 @@ $('w-grab').onclick = async () => {
     if (!g.image) { toast('그래프 저장 실패, 그래프를 조금 움직인 뒤 다시 시도'); return; }
     S.work.img = await compressImage(g.image);
     Object.assign(S.work, { x: g.x, y: g.y, plotType: g.plotType });
-    S.imgChanged = true; S.dirty = true;
+    S.imgChanged = true; S.dirty = true; saveDraft();
     logEvent('그래프 저장', `${g.plotType || g.kind} X:${g.x || '-'} Y:${g.y || '-'}`);
     updateChecks(); setSaveState('저장 안 됨');
     await saveWork(true);
@@ -451,8 +491,11 @@ async function doSave(silent) {
   if (S.imgChanged) answer.img = w.img || '';
   const wasImgChanged = S.imgChanged;
   S.dirty = false; S.imgChanged = false;
+  // 저장 번호 : 늘 앞 번호보다 큼 (다른 PC 시계가 늦어도 줄지 않게 서버에서 받은 번호 + 1 이상)
+  const rev = Math.max(Date.now(), Number(w.rev || 0) + 1);
+  w.rev = rev;
   setSaveState('저장 중');
-  const r = await API.call('save', { id: S.id, pw: S.pw, slot: S.slot, answer }, n => setSaveState(`연결이 느려 다시 저장 중 (${n}번째)`));
+  const r = await API.call('save', { id: S.id, pw: S.pw, slot: S.slot, answer, rev }, n => setSaveState(`연결이 느려 다시 저장 중 (${n}번째)`));
   if (!r.ok) {
     S.dirty = true; S.imgChanged = S.imgChanged || wasImgChanged;
     setSaveState('저장 실패');
@@ -505,6 +548,7 @@ $('warn-btn').onclick = async () => {
 };
 window.addEventListener('beforeunload', e => {
   if (S.dirty && S.work) saveWork(true);
+  if (S.logQueue.length) flushLogs();
   if (Guard.active) { e.preventDefault(); e.returnValue = ''; }
 });
 

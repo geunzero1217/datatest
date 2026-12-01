@@ -35,9 +35,11 @@ const LocalStore = (() => {
     now() { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; },
     getStudent: id => db.students[id] ? Object.assign({}, db.students[id]) : null,
     putStudent: s => { db.students[s.id] = Object.assign({}, s); save(); },
+    setStudentFields: (id, f) => { if (db.students[id]) { Object.assign(db.students[id], f); save(); } },
     listStudents: () => Object.values(db.students).map(s => Object.assign({}, s)),
     getAnswers: id => Object.values(db.answers).filter(a => a.id === id).map(a => Object.assign({}, a)),
-    putAnswer: a => { db.answers[a.id + '_' + a.slot] = Object.assign({}, a); save(); },
+    getAnswerMeta: (id, slot) => { const a = db.answers[id + '_' + slot]; if (!a) return null; const c = Object.assign({}, a); delete c.img; return c; },
+    putAnswer: a => { const k = a.id + '_' + a.slot, old = db.answers[k] || {}; db.answers[k] = Object.assign({ img: old.img || '' }, a); save(); },
     listAnswers: () => Object.values(db.answers).map(a => Object.assign({}, a)),
     addLogs: rows => { db.logs.push(...rows); save(); },
     getLogs: id => db.logs.filter(l => l.id === id).map(l => Object.assign({}, l)),
@@ -57,7 +59,8 @@ const LocalServer = makeServer(LocalStore, '1234');
 // 구글 서버가 가끔 응답 없이 멈추는 경우가 있어서(측정 시 약 15%), 일정 시간 뒤 끊고 다시 보냄
 // 다시 보내도 결과가 같은 요청만 재시도 (임시 비밀번호 초기화는 매번 새 번호라 제외)
 const RETRY_SAFE = ['login', 'save', 'submit', 'log', 'requestEdit', 'adminLogin', 'adminList', 'adminDetail', 'adminSetLock', 'adminUnsubmit', 'adminAddStudents', 'adminDeleteStudents'];
-const TIMEOUTS = [12000, 20000, 30000];
+// 서버는 줄을 최대 15초 기다리므로, 그보다 먼저 끊고 다시 보내 줄을 늘리지 않게 함
+const TIMEOUTS = [20000, 25000, 30000];
 
 const API = {
   isLocal: !CONFIG.API_URL,
@@ -79,7 +82,11 @@ const API = {
         const res = await fetch(CONFIG.API_URL, { method: 'POST', body: JSON.stringify(req), signal: ctrl.signal, cache: 'no-store' });
         const text = await res.text();
         clearTimeout(timer);
-        try { return JSON.parse(text); } catch (e) { /* 구글 오류 페이지면 다시 시도 */ }
+        let j = null;
+        try { j = JSON.parse(text); } catch (e) { /* 구글 오류 페이지면 다시 시도 */ }
+        // 서버 줄이 길어 처리 못 한 경우도 잠깐 쉬고 다시 시도
+        if (j && j.busy && i < tries - 1) { await new Promise(r => setTimeout(r, 1000 + Math.random() * 2000)); continue; }
+        if (j) return j;
       } catch (e) {
         clearTimeout(timer);
       }

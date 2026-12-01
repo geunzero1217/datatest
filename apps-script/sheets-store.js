@@ -11,7 +11,7 @@ const ADMIN_PASSWORD = '';
 const TABLES = {
   학생: { cols: ['학번', '이름', '비밀번호', '첫 접속', '마지막 접속', '제출 시간', '이탈 횟수', '수정 요청 상태', '수정 요청 사유', '수정 요청 시간'], keys: ['id', 'name', 'pw', 'firstAt', 'lastAt', 'submittedAt', 'leaveCount', 'reqStatus', 'reqReason', 'reqAt'] },
   // 그림 있음 : '1' 있음, '0' 없음, 빈칸은 이 칸이 생기기 전 데이터 (관리 목록에서 한 번 채움)
-  답안: { cols: ['학번', '번호', '데이터', '그래프 종류', 'X축', 'Y축', 'plotType', '질문', '관찰', '근거', '결론', '그림', '수정 시간', '그림 있음'], keys: ['id', 'slot', 'data', 'type', 'x', 'y', 'plotType', 'q', 'obs', 'ev', 'concl', 'img', 'updatedAt', 'hasImg'] },
+  답안: { cols: ['학번', '번호', '데이터', '그래프 종류', 'X축', 'Y축', 'plotType', '질문', '관찰', '근거', '결론', '그림', '수정 시간', '그림 있음', '저장 번호'], keys: ['id', 'slot', 'data', 'type', 'x', 'y', 'plotType', 'q', 'obs', 'ev', 'concl', 'img', 'updatedAt', 'hasImg', 'rev'] },
   기록: { cols: ['시간', '학번', '종류', '내용'], keys: ['time', 'id', 'kind', 'detail'] },
   설정: { cols: ['키', '값'], keys: ['key', 'value'] },
 };
@@ -70,6 +70,16 @@ function withImg(rows) {
   return rows;
 }
 
+// 한 행에서 지정한 칸만 씀 (나머지 칸은 그대로)
+function writeFields(name, found, fields) {
+  const t = table(name);
+  Object.keys(fields).forEach(k => {
+    const col = t.keys.indexOf(k) + 1;
+    if (col > 0) t.sh.getRange(found._row, col).setValue(String(fields[k] == null ? '' : fields[k]));
+  });
+  Object.assign(found, fields);
+}
+
 function strip(o) { const c = Object.assign({}, o); delete c._row; return c; }
 
 function upsert(name, obj, match) {
@@ -77,7 +87,7 @@ function upsert(name, obj, match) {
   const vals = [t.keys.map(k => (obj[k] === undefined || obj[k] === null) ? '' : String(obj[k]))];
   const found = t.rows.find(match);
   if (found) {
-    t.sh.getRange(found._row, 1, 1, t.keys.length).setNumberFormat('@').setValues(vals);
+    t.sh.getRange(found._row, 1, 1, t.keys.length).setValues(vals); // 서식은 처음 쓸 때 이미 텍스트로 지정됨
     Object.assign(found, obj);
   } else {
     const row = t.sh.getLastRow() + 1;
@@ -102,9 +112,23 @@ const SheetStore = {
     .map(b => ((b + 256) % 256).toString(16).padStart(2, '0')).join(''),
   getStudent: id => { const s = table('학생').rows.find(r => r.id === String(id)); return s ? strip(s) : null; },
   putStudent: s => upsert('학생', s, r => r.id === String(s.id)),
+  setStudentFields: (id, fields) => { const r = table('학생').rows.find(x => x.id === String(id)); if (r) writeFields('학생', r, fields); },
   listStudents: () => table('학생').rows.map(strip),
   getAnswers: id => withImg(table('답안').rows.filter(r => r.id === String(id))).map(strip),
-  putAnswer: a => upsert('답안', Object.assign({}, a, { hasImg: a.img ? '1' : '0' }), r => r.id === String(a.id) && Number(r.slot) === Number(a.slot)),
+  // 그림 칸은 빼고 읽은 답안 1개 (저장할 때 사용)
+  getAnswerMeta: (id, slot) => { const r = table('답안').rows.find(x => x.id === String(id) && Number(x.slot) === Number(slot)); return r ? strip(r) : null; },
+  putAnswer: a => {
+    const match = r => r.id === String(a.id) && Number(r.slot) === Number(a.slot);
+    if (a.img !== undefined) return upsert('답안', Object.assign({}, a, { hasImg: a.img ? '1' : '0' }), match);
+    const t = table('답안'), found = t.rows.find(match);
+    if (!found) return upsert('답안', Object.assign({}, a, { img: '', hasImg: '0' }), match);
+    // 그림을 안 바꾼 저장 : 그림 칸 왼쪽과 오른쪽만 씀 (4.5만 자 그림을 다시 쓰지 않음)
+    const obj = Object.assign({}, a, { hasImg: found.hasImg || '0' });
+    const val = k => (obj[k] === undefined || obj[k] === null) ? '' : String(obj[k]);
+    t.sh.getRange(found._row, 1, 1, IMG_COL - 1).setValues([t.keys.slice(0, IMG_COL - 1).map(val)]);
+    t.sh.getRange(found._row, IMG_COL + 1, 1, t.keys.length - IMG_COL).setValues([t.keys.slice(IMG_COL).map(val)]);
+    Object.assign(found, obj);
+  },
   // 관리 목록용 : 그림 내용은 읽지 않고 '그림 있음' 칸만 사용
   listAnswers: () => {
     const t = table('답안');
@@ -163,9 +187,11 @@ function doPost(e) {
   let req;
   try { req = JSON.parse(e.postData.contents); } catch (err) { return json({ ok: false, error: '잘못된 요청' }); }
   const server = makeServer(SheetStore, ADMIN_PASSWORD);
-  const write = server.WRITE_ACTIONS.indexOf(req.action) >= 0;
+  let write = server.WRITE_ACTIONS.indexOf(req.action) >= 0;
+  // 줄을 서는 로그인은 비밀번호를 처음 정할 때뿐 (나머지는 접속 시간 칸만 쓰거나 아무것도 안 씀)
+  if (req.action === 'login') { const s = SheetStore.getStudent(String(req.id || '').trim()); if ((s && s.pw) || !req.pwConfirm) write = false; }
   const lock = LockService.getScriptLock();
-  if (write && !lock.tryLock(30000)) return json({ ok: false, error: '사용자가 많음, 잠시 후 다시 시도' });
+  if (write && !lock.tryLock(15000)) return json({ ok: false, error: '사용자가 많음, 잠시 후 다시 시도', busy: true });
   try { return json(server.handle(req)); }
   finally { if (write) lock.releaseLock(); }
 }

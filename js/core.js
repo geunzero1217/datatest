@@ -47,15 +47,19 @@ function makeServer(store, defaultAdminPw) {
       let s = store.getStudent(id);
       if (!s) { s = { id, name, pw: '', firstAt: '', lastAt: '', submittedAt: '', leaveCount: 0 }; }
       else if (s.name !== name) return err('학번과 이름이 명단과 다름');
+      const hadPw = !!s.pw;
       if (!s.pw) {
-        if (!req.pwConfirm) { if (!store.getStudent(id)) store.putStudent(s); return { ok: true, needSetup: true }; }
+        // 비밀번호 설정 전에는 아무것도 쓰지 않음 (학생 행은 비밀번호를 정할 때 한 번에 만듦)
+        if (!req.pwConfirm) return { ok: true, needSetup: true };
         if (String(req.pwConfirm) !== pw) return err('두 비밀번호가 다름');
         s.pw = hashPw(id, pw);
       } else if (!checkPw(s, pw)) return err('비밀번호가 다름 (잊었으면 선생님께 초기화 요청)');
       const now = store.now();
       if (!s.firstAt) s.firstAt = now;
       s.lastAt = now;
-      store.putStudent(s);
+      // 비밀번호가 이미 있던 학생은 접속 시간 칸만 씀 (다른 요청이 바꾼 이탈 횟수 등을 덮어쓰지 않게)
+      if (hadPw && store.setStudentFields) store.setStudentFields(id, { firstAt: s.firstAt, lastAt: s.lastAt });
+      else store.putStudent(s);
       return state(s);
     },
     save(req) {
@@ -66,13 +70,17 @@ function makeServer(store, defaultAdminPw) {
       // 본 평가 화면은 1~3만 씀, 연습 사이트는 최대 8개
       if (!(Number.isInteger(slot) && slot >= 1 && slot <= 8)) return err('잘못된 번호');
       const a = req.answer || {};
-      const old = store.getAnswers(s.id).find(x => Number(x.slot) === slot) || {};
+      // 그림 칸은 읽지 않음 (무거움). 그림을 안 바꾼 저장은 그림 칸을 그대로 둠
+      const old = (store.getAnswerMeta ? store.getAnswerMeta(s.id, slot) : store.getAnswers(s.id).find(x => Number(x.slot) === slot)) || {};
+      // 저장 번호 : 늦게 도착한 예전 저장이 새 저장을 덮어쓰지 않게 함
+      const rev = Number(req.rev) || 0;
+      if (rev && Number(old.rev || 0) >= rev) return { ok: true, updatedAt: old.updatedAt || store.now(), stale: true };
       const row = { id: s.id, slot, data: a.data || '', type: a.type || '', x: a.x || '', y: a.y || '', plotType: a.plotType || '',
-        q: a.q || '', obs: a.obs || '', ev: a.ev || '', concl: a.concl || '',
-        img: a.img === undefined ? (old.img || '') : (a.img || ''), updatedAt: store.now() };
-      if (String(row.img).length > 49000) return err('그래프 그림이 너무 큼, 그래프 크기를 줄이고 다시 가져오기');
+        q: a.q || '', obs: a.obs || '', ev: a.ev || '', concl: a.concl || '', updatedAt: store.now(), rev: rev ? String(rev) : String(old.rev || '') };
+      if (a.img !== undefined) row.img = a.img || '';
+      if (String(row.img || '').length > 49000) return err('그래프 그림이 너무 큼, 그래프 크기를 줄이고 다시 가져오기');
       store.putAnswer(row);
-      return { ok: true, updatedAt: row.updatedAt };
+      return { ok: true, updatedAt: row.updatedAt, rev: row.rev };
     },
     submit(req) {
       const s = auth(req); if (!s) return err('로그인 정보 오류, 다시 로그인 필요');
