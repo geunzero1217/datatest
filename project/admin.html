@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>데이터 프로젝트 관리</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/spoqa/spoqa-han-sans@3.3.0/css/SpoqaHanSansNeo.css">
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+<section class="screen" id="a-login">
+  <div class="center">
+    <form class="card login-card" id="login-form" autocomplete="off">
+      <div class="logo" data-icon="teacher" data-size="56"></div>
+      <h1>데이터 프로젝트 관리</h1>
+      <p class="sub">구글 계정 또는 관리자 비밀번호</p>
+      <button class="btn full" type="button" id="google-btn" hidden>구글 계정으로 로그인</button>
+      <div class="field pw"><input class="input" id="in-pw" type="password" aria-label="관리자 비밀번호" placeholder="관리자 비밀번호"></div>
+      <div class="error" id="login-error" role="alert"></div>
+      <button class="btn full gray" type="submit">비밀번호로 들어가기</button>
+    </form>
+  </div>
+</section>
+
+<section class="screen" id="a-main">
+  <div class="wrap a-wrap">
+    <header class="a-head">
+      <div><h1>데이터 프로젝트 관리</h1><p class="sub" id="summary"></p></div>
+      <div class="tools">
+        <span class="badge" id="lock-state"></span>
+        <button class="btn sm white" type="button" id="lock-btn"></button>
+        <button class="btn sm white" type="button" id="reload-btn">새로고침</button>
+        <button class="btn sm white" type="button" id="out-btn">로그아웃</button>
+      </div>
+    </header>
+    <div class="bar">
+      <div class="chips" id="classes"></div>
+    </div>
+    <div class="card dl">
+      <label class="ck"><input type="checkbox" id="ck-all"><span id="sel-text"></span></label>
+      <div class="tools">
+        <label class="ck"><input type="checkbox" id="no-name" checked><span>PDF에 이름 빼기</span></label>
+        <button class="btn sm" type="button" id="pdf-btn">PDF 받기 (클로드용)</button>
+        <button class="btn sm soft" type="button" id="csv-btn">표로 받기 (CSV)</button>
+        <button class="btn sm danger" type="button" id="del-btn">선택 삭제</button>
+      </div>
+    </div>
+    <div id="rows"></div>
+  </div>
+</section>
+
+<div class="overlay" id="ov-detail">
+  <div class="modal detail" role="dialog" aria-modal="true" aria-labelledby="d-name">
+    <div class="d-head">
+      <div class="tools"><button class="btn sm gray" type="button" id="d-prev">이전 학생</button><button class="btn sm gray" type="button" id="d-next">다음 학생</button></div>
+      <button class="btn sm gray" type="button" id="d-close">닫기</button>
+    </div>
+    <div class="d-title"><h2 id="d-name"></h2><span id="d-badge"></span></div>
+    <div id="d-body"></div>
+    <div class="d-foot tools">
+      <button class="btn sm soft" type="button" id="d-pdf">이 학생 PDF 받기</button>
+      <button class="btn sm gray" type="button" id="d-unsubmit">제출 취소</button>
+      <button class="btn sm gray" type="button" id="d-rename">이름 고치기</button>
+      <button class="btn sm gray" type="button" id="d-reset">비밀번호 초기화</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="ov-img"><img id="big-img" alt="크게 본 그래프"></div>
+
+<div class="overlay" id="ov-name">
+  <form class="modal" id="name-form" role="dialog" aria-modal="true" aria-labelledby="nm-title">
+    <h2 id="nm-title">이름 고치기</h2>
+    <div class="field"><input class="input" id="in-name" maxlength="20" aria-label="새 이름"></div>
+    <div class="btns"><button class="btn gray" type="button" id="nm-no">취소</button><button class="btn" type="submit">고치기</button></div>
+  </form>
+</div>
+
+<div class="overlay" id="ov-confirm">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="cf-title">
+    <h2 id="cf-title"></h2>
+    <p id="cf-text"></p>
+    <div class="btns"><button class="btn gray" type="button" id="cf-no"></button><button class="btn" type="button" id="cf-yes"></button></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="../js/config.js"></script>
+<script src="../js/icons.js"></script>
+<script src="common.js"></script>
+<script src="pdf.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

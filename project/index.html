@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>나의 데이터 프로젝트</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/spoqa/spoqa-han-sans@3.3.0/css/SpoqaHanSansNeo.css">
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="project.css">
+</head>
+<body>
+
+<!-- 로그인 -->
+<section class="screen" id="s-login">
+  <div class="center">
+    <form class="card login-card" id="login-form" autocomplete="off">
+      <div class="logo" data-icon="chart" data-size="56"></div>
+      <h1 id="login-title">나의 데이터 프로젝트</h1>
+      <p class="sub" id="login-sub">학번, 이름, 비밀번호 입력</p>
+      <div id="login-fields">
+        <div class="field"><label for="in-id">학번</label><input class="input" id="in-id" inputmode="numeric" maxlength="5" placeholder="예: 10305"></div>
+        <div class="field"><label for="in-name">이름</label><input class="input" id="in-name" maxlength="20" placeholder="이름"></div>
+        <div class="field"><label for="in-pw">비밀번호</label><input class="input" id="in-pw" type="password" inputmode="numeric" maxlength="4" placeholder="숫자 4자리">
+          <div class="hint">처음이면 지금 정하기, 다른 곳에 쓰는 비밀번호 사용 금지</div></div>
+      </div>
+      <div class="field" id="pw2-field" hidden><label for="in-pw2">비밀번호 확인</label><input class="input" id="in-pw2" type="password" inputmode="numeric" maxlength="4" placeholder="같은 숫자 4자리 한 번 더"></div>
+      <div class="error" id="login-error" role="alert"></div>
+      <button class="btn full" id="login-btn" type="submit">들어가기</button>
+      <button class="btn full gray" id="login-back" type="button" hidden>학번, 이름 고치기</button>
+    </form>
+  </div>
+</section>
+
+<!-- 제출 완료 -->
+<section class="screen" id="s-done">
+  <div class="center"><div class="card login-card done-card">
+    <div class="done-icon" data-icon="done" data-size="72"></div>
+    <h1>제출 완료</h1>
+    <p class="sub" id="done-sub"></p>
+    <button class="btn full gray" type="button" id="reopen-btn">제출 취소하고 고치기</button>
+    <button class="btn full gray" type="button" id="done-logout">로그아웃</button>
+  </div></div>
+</section>
+
+<section class="screen" id="s-app">
+<div class="shell">
+  <nav class="rail" aria-label="작성 순서">
+    <div class="rail-title"><span data-icon="chart" data-size="36"></span><div><b>나의 데이터 프로젝트</b><span id="who"></span></div></div>
+    <div id="nav"></div>
+    <a class="codap-link" id="codap-link" target="_blank" rel="noopener"><b>CODAP 열기</b><span>새 탭에서 그래프 만들기</span></a>
+    <div class="rail-save" id="save-state" role="status"></div>
+    <button class="link rail-out" type="button" id="logout-btn">로그아웃</button>
+  </nav>
+
+  <main class="page">
+    <div class="notice red" id="closed-bar" hidden>마감됨, 내용 확인만 가능</div>
+
+    <!-- 1. 데이터 수집 -->
+    <section class="view" id="v-data">
+      <header class="view-head">
+        <div><h1>데이터 수집</h1><p class="sub">내가 고른 주제와 데이터 소개</p></div>
+      </header>
+      <div class="card topic">
+        <label for="f-topic">주제</label>
+        <input class="input" id="f-topic" data-f="topic" maxlength="80" placeholder="예: 기온에 따라 공공자전거 이용이 달라질까">
+      </div>
+      <div class="data-grid">
+        <div class="card box">
+          <h2>어디에서 수집했는지</h2>
+          <div class="chips" id="src-chips"></div>
+          <div class="src-row">
+            <div><label class="mini" for="f-srcName">데이터 이름</label><input class="input" id="f-srcName" data-f="srcName" maxlength="120" placeholder="사이트에 적힌 제목"></div>
+            <div><label class="mini" for="f-srcUrl">데이터 주소</label><input class="input" id="f-srcUrl" data-f="srcUrl" maxlength="500" inputmode="url" placeholder="https://"></div>
+          </div>
+        </div>
+        <div class="card box">
+          <h2>수집한 이유</h2>
+          <div class="chips" id="why-chips"></div>
+          <textarea class="input" id="f-why" maxlength="4000" data-f="why" aria-label="수집한 이유" placeholder="희망 진로나 평소 관심사와 어떻게 이어지는지"></textarea>
+        </div>
+        <div class="card box">
+          <h2>수집한 방법</h2>
+          <textarea class="input" id="f-how" maxlength="4000" data-f="how" aria-label="수집한 방법" placeholder="검색어, 고른 기간과 지역, 내려받은 파일 형식 등. 직접 조사했으면 대상과 방법"></textarea>
+        </div>
+        <div class="card box">
+          <h2>전처리</h2>
+          <div class="chips" id="prep-chips"></div>
+          <textarea class="input" id="f-prep" maxlength="4000" data-f="prep" aria-label="전처리" placeholder="무엇을 왜 바꿨는지. 가공하지 않았으면 그대로 쓴 이유"></textarea>
+        </div>
+      </div>
+      <div class="foot"><span class="muted" id="data-left"></span><button class="btn" type="button" data-go="v1">다음, 시각화 1</button></div>
+    </section>
+
+    <!-- 2. 시각화 1, 2, 3 (같은 틀을 번호만 바꿔 사용) -->
+    <section class="view" id="v-viz">
+      <header class="view-head">
+        <div><h1 id="viz-title">시각화 1</h1><p class="sub" id="viz-topic"></p></div>
+        <button class="link" type="button" id="how-btn">CODAP에서 만드는 순서</button>
+      </header>
+      <div class="viz-grid">
+        <div class="card box">
+          <div class="pic-head"><h2>시각화 결과</h2><div class="img-btns" id="img-btns" hidden><button type="button" class="btn sm soft" id="img-change">다른 그림 올리기</button><button type="button" class="btn sm gray" id="img-del">지우기</button></div></div>
+          <div class="drop" id="drop" tabindex="0" role="button" aria-label="그래프 그림 올리기"></div>
+          <input type="file" id="file" accept="image/*" hidden>
+          <div class="error" id="img-error" role="alert"></div>
+          <h2 class="type-h">그래프 종류</h2>
+          <div class="chips" id="type-chips"></div>
+        </div>
+        <div class="card box" id="viz-texts"></div>
+      </div>
+      <div class="foot"><button class="btn gray" type="button" id="viz-prev">이전</button><span class="muted" id="viz-left"></span><button class="btn" type="button" id="viz-next">다음</button></div>
+    </section>
+
+    <!-- 3. 확인하고 제출 -->
+    <section class="view" id="v-end">
+      <header class="view-head">
+        <div><h1>확인하고 제출</h1><p class="sub">항목을 누르면 해당 화면으로 이동</p></div>
+      </header>
+      <button class="card sum-data" type="button" data-go="data" id="sum-data"></button>
+      <div class="sum-grid" id="sum-viz"></div>
+      <div class="card submit-bar">
+        <div><div class="sum-count" id="sum-count"></div><div class="muted" id="sum-hint"></div></div>
+        <button class="btn" type="button" id="submit-btn">제출하기</button>
+      </div>
+    </section>
+  </main>
+</div>
+</section>
+
+<div class="overlay" id="ov-how">
+  <div class="modal how-modal" role="dialog" aria-modal="true" aria-labelledby="how-title">
+    <h2 id="how-title">CODAP에서 만드는 순서</h2>
+    <ol class="how">
+      <li><b>CODAP 열기</b><span>왼쪽 "CODAP 열기" 클릭, 새 탭에서 열림</span></li>
+      <li><b>데이터 넣기</b><span>내려받은 CSV 파일을 CODAP 화면에 끌어다 놓기</span></li>
+      <li><b>그래프 만들기</b><span>위쪽 메뉴에서 그래프 추가, 표의 속성 이름을 축으로 끌어다 놓기</span></li>
+      <li><b>캡처하기</b><span><kbd>Windows</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> 누르고 그래프 부분만 선택</span></li>
+      <li><b>붙여넣기</b><span>이 페이지로 돌아와 <kbd>Ctrl</kbd> + <kbd>V</kbd></span></li>
+    </ol>
+    <p class="how-note">CODAP에서 작업한 내용은 이 페이지에 저장 안 됨. 나중에 고치려면 CODAP에서 따로 저장</p>
+    <button class="btn full" type="button" id="how-close">닫기</button>
+  </div>
+</div>
+
+<div class="overlay" id="ov-confirm">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="cf-title">
+    <h2 id="cf-title"></h2>
+    <p id="cf-text"></p>
+    <div class="btns"><button class="btn gray" type="button" id="cf-no"></button><button class="btn" type="button" id="cf-yes"></button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="../js/config.js"></script>
+<script src="../js/icons.js"></script>
+<script src="common.js"></script>
+<script src="project.js"></script>
+</body>
+</html>

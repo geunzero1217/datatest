@@ -188,3 +188,17 @@ exports.api = onRequest({ region: 'asia-northeast3', memory: '512MiB', maxInstan
   try { res.json(await handle(body)); }
   catch (e) { console.error(e); res.json({ ok: false, error: '서버 오류, 다시 시도', busy: true }); }
 });
+
+// 개인 데이터 프로젝트 과제 (사이트 폴더 project/) : 수행평가와 저장 공간이 다름
+const project = require('./project.js')({ db, now, pepper, googleAdmin });
+exports.project = onRequest({ region: 'asia-northeast3', memory: '512MiB', maxInstances: 20, concurrency: 40, timeoutSeconds: 60 }, async (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*');
+  res.set('Access-Control-Allow-Headers', 'Content-Type');
+  res.set('Cache-Control', 'no-store');
+  if (req.method === 'OPTIONS') return res.status(204).send('');
+  if (req.method === 'GET') return res.json({ ok: true, message: '과제 서버 동작 중' });
+  let body;
+  try { body = JSON.parse(req.rawBody.toString('utf8')); } catch (e) { return res.json({ ok: false, error: '잘못된 요청' }); }
+  try { res.json(await project(body)); }
+  catch (e) { console.error(e); res.json({ ok: false, error: '서버 오류, 다시 시도', busy: true }); }
+});

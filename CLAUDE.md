@@ -185,10 +185,21 @@ clasp create-deployment -i AKfycbzrwW11Tc83_DS5jnBq8nWQlakx3-XuobeWwMs-6YkMS3frx
   - 보안 규칙은 모두 막음 (읽기, 쓰기는 서버 함수만)
 - **관리자 비밀번호** : Firebase 콘솔 > Firestore > `config/settings` 문서에 문자열 칸 `adminPassword` 추가
 - **관리자 구글 로그인** : `exam/admin.html`의 "구글 계정으로 로그인". 허용 메일은 `config/settings`의 `adminEmails` (쉼표로 구분, 저장소에는 메일 주소를 넣지 않음). 서버가 구글 토큰을 확인함 (`firebase/functions/index.js`의 `googleAdmin`). Firebase 콘솔 Authentication에서 Google 제공업체가 켜져 있어야 함
-- 고칠 때 : `js/core.js` 또는 HTML을 고쳤으면 `node tools/build-exam.js` → `cd firebase` → `firebase deploy --only functions` (사이트는 git push)
+- 고칠 때 : `js/core.js` 또는 HTML을 고쳤으면 `node tools/build-exam.js` → `cd firebase` → `firebase deploy --only functions --project datatest-exam-1217` (`--project`를 꼭 붙일 것. 빼면 PC의 다른 firebase 설정 때문에 엉뚱한 프로젝트에 배포될 수 있음) (사이트는 git push)
 - 시험 : `node tools/loadtest.js <서버주소> 25 4` (학번 98001부터 만듦, 끝나면 관리 화면에서 삭제). 2026-12-01 결과 25명, 100명 모두 실패 0건, 저장 내용 손실 0건
 - 같이 고친 것 (본, 연습, exam 공통 `js/`) : 저장 번호로 예전 저장 무시, 브라우저 사본 저장과 되살리기, 처음 로그인 한 번만 쓰기, 이탈 기록 10초씩 모아 보내기, 서버 바쁨 자동 재시도
 - 본 서버, 연습 서버(Apps Script)에는 새 서버 코드를 **아직 배포 안 함** (`apps-script/` 코드는 고쳐 둠)
+
+## 13. 개인 데이터 프로젝트 과제 사이트 (2026-12-29)
+
+- 학기말 과제 : 학생이 원하는 주제로 데이터를 모으고(주제, 출처, 이유, 방법, 전처리) 시각화 3개 제출. CODAP은 새 탭에서 직접 쓰고 캡처를 Ctrl+V 또는 파일로 올림. 복사와 붙여넣기 허용, 부정행위 방지 없음, 그래프 종류 중복 가능
+  - 학생 : https://geunzero1217.github.io/datatest/project/ , 관리 : `project/admin.html`
+- 화면 : `project/` (`common.js` 공통, `project.js` 학생, `admin.js` 관리, `pdf.js` PDF 만들기). `css/style.css`, `js/config.js`, `js/icons.js`는 본 사이트 것을 같이 씀
+- 서버 : `firebase/functions/project.js` (함수 이름 `project`), 배포는 `cd firebase` → `firebase deploy --only functions:project --project datatest-exam-1217` (함수 목록 읽기에서 "unexpected error"가 나면 환경 변수 `FUNCTIONS_DISCOVERY_TIMEOUT=40` 붙이기)
+  - 문서 : `pj_students`, `pj_images`, `pj_config/settings`(`locked`가 `true`면 마감, 없으면 열림). 수행평가 문서와 섞이지 않음. 비밀번호 해시는 같은 `secret/pepper` 사용
+  - 관리자 비밀번호와 구글 허용 메일은 `config/settings`를 1~4반 사이트와 같이 씀
+- 로컬 테스트 : `node test/server.js` → http://localhost:8080/project/ (`test/project-local.js`가 같은 서버 코드를 메모리로 실행, 관리자 비밀번호 1234, 서버를 끄면 내용 사라짐)
+- 관리 화면의 PDF : 반마다 파일 하나, 기본은 이름 빼고 학번만 (클로드 업로드용)
 
 ## 11. AI 사용 윤리 헌장 만들기 : 별도 저장소로 분리 (2026-11-23)
 

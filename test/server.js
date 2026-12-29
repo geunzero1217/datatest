@@ -5,6 +5,14 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.csv': 'text/csv; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
 http.createServer((req, res) => {
+  // 과제 사이트(project/) 로컬 서버
+  if (req.method === 'POST' && req.url === '/local-project') {
+    const buf = []; req.on('data', d => buf.push(d)).on('end', async () => {
+      let r; try { r = await require('./project-local.js')(JSON.parse(Buffer.concat(buf).toString('utf8'))); } catch (e) { console.error(e); r = { ok: false, error: '서버 오류', busy: true }; }
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(r));
+    });
+    return;
+  }
   const p = path.join(root, decodeURIComponent(req.url.split('?')[0]));
   if (!p.startsWith(root)) { res.writeHead(403); return res.end(); }
   fs.stat(p, (err, st) => {
